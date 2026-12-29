@@ -18,15 +18,25 @@ const L = require("./_lib");
    주소만 알면 명단이 통째로 읽혔다.
 
    열쇠가 설정돼 있지 않으면 열어 주지 않는다(막는 쪽으로 실패한다).
-   설정이 지워졌을 때 조용히 공개로 바뀌는 쪽이 더 위험하다. */
-function isAdmin(req) {
-  const want = process.env.CRON_SECRET || "";
-  if (!want) return false;
-  const got = String(req.headers["x-cron-secret"] || (req.query && req.query.key) || "");
-  if (got.length !== want.length) return false;
+   설정이 지워졌을 때 조용히 공개로 바뀌는 쪽이 더 위험하다.
+
+   열쇠는 두 가지를 받는다.
+     CRON_SECRET  Vercel 크론이 쓰는 값. 민감 항목이라 값을 다시 볼 수 없다.
+     ADMIN_KEY    사람이 손으로 점검할 때 쓰는 값.
+   둘 중 하나만 맞으면 연다. 비교는 글자 수가 같을 때 끝까지 훑어
+   어디서 틀렸는지 시간으로 드러나지 않게 한다. */
+function keyMatches(got, want) {
+  want = want || "";
+  if (!want || got.length !== want.length) return false;
   let diff = 0;
   for (let i = 0; i < want.length; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
   return diff === 0;
+}
+function isAdmin(req) {
+  const got = String(req.headers["x-cron-secret"] || (req.query && req.query.key) || "");
+  if (!got) return false;
+  return keyMatches(got, process.env.ADMIN_KEY) ||
+         keyMatches(got, process.env.CRON_SECRET);
 }
 
 module.exports = async (req, res) => {

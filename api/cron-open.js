@@ -35,21 +35,26 @@ module.exports = async (req, res) => {
      설정이 지워졌을 때 조용히 공개로 바뀌는 쪽이 더 위험하므로
      이제는 열쇠가 없으면 거절한다.
 
+     열쇠는 두 가지를 받는다.
+       CRON_SECRET  Vercel 크론이 Authorization 머리글에 실어 보낸다
+       ADMIN_KEY    사람이 손으로 점검할 때 쓴다
+
      dry 조회도 함께 잠근다. 바꾸는 건 없지만 예약번호가 섞여 나오는데,
      예약번호는 그대로 입장권을 여는 열쇠다. */
-  const secret = process.env.CRON_SECRET || "";
-  if (!secret) {
+  const keys = [process.env.CRON_SECRET, process.env.ADMIN_KEY].filter(Boolean);
+  if (!keys.length) {
     return L.json(res, 503, {
-      ok: false, error: "CRON_SECRET 미설정",
-      note: "환경변수 CRON_SECRET 을 설정해야 이 주소가 동작합니다"
+      ok: false, error: "열쇠 미설정",
+      note: "환경변수 CRON_SECRET 또는 ADMIN_KEY 를 설정해야 이 주소가 동작합니다"
     });
   }
   {
     const auth = req.headers["authorization"] || "";
+    const hdr = req.headers["x-cron-secret"] || "";
     const key = qs(req.url || "", "key") || "";
-    const ok = auth === "Bearer " + secret ||
-               (req.headers["x-cron-secret"] || "") === secret ||
-               key === secret;
+    const ok = keys.some(function (s) {
+      return auth === "Bearer " + s || hdr === s || key === s;
+    });
     if (!ok) return L.json(res, 401, { ok: false, error: "unauthorized" });
   }
 
