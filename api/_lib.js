@@ -117,20 +117,53 @@ async function logNoti(entry) {
   }
 }
 
-/* 여러 건을 한 번에 기록한다. 1500건을 한 건씩 넣으면 시간이 모자란다. */
+/* 여러 건을 한 번에 기록한다. 1500건을 한 건씩 넣으면 시간이 모자란다.
+
+   묶음 넣기는 한 건이라도 걸리면 그 묶음 전체가 들어가지 않는다.
+   예전에는 그걸 그냥 넘겨서, 중복 한 건 때문에 나머지 499건의
+   발송 기록이 통째로 사라졌다. 기록이 없으면 "아직 안 보냈다"가 되어
+   다음 실행이 같은 분들에게 다시 보냈다.
+
+   그래서 묶음이 실패하면 한 건씩 다시 넣는다. 느리지만 기록은 남는다. */
 async function logNotiMany(entries) {
-  if (!entries || !entries.length) return;
+  if (!entries || !entries.length) return { ok: 0, dup: 0, error: 0 };
+  const tally = { ok: 0, dup: 0, error: 0 };
   for (let i = 0; i < entries.length; i += 500) {
+    const chunk = entries.slice(i, i + 500);
     try {
-      await sb("/rest/v1/notifications", { method: "POST", body: entries.slice(i, i + 500) });
+      await sb("/rest/v1/notifications", { method: "POST", body: chunk });
+      tally.ok += chunk.length;
+      continue;
     } catch (e) {
-      /* 같은 예약에 이미 'sent' 가 있으면 고유 인덱스가 막는다 — 정상 동작 */
+      /* 묶음이 막혔다. 어느 건이 문제인지 모르므로 한 건씩 넣어 본다. */
+    }
+    for (const one of chunk) {
+      try {
+        await sb("/rest/v1/notifications", { method: "POST", body: one });
+        tally.ok++;
+      } catch (e) {
+        /* 같은 예약에 이미 'sent' 가 있으면 고유 인덱스가 막는다 — 정상 동작 */
+        if (e && e.status === 409) tally.dup++;
+        else tally.error++;
+      }
     }
   }
+  return tally;
 }
 
-/* 1000건씩 끊어서 전부 가져온다 (PostgREST 기본 상한을 넘기지 않기 위해) */
+/* 1000건씩 끊어서 전부 가져온다 (PostgREST 기본 상한을 넘기지 않기 위해)
+
+   순서를 지정하지 않은 주소에는 쓰지 않는다. 순서가 없으면 서버가
+   페이지마다 다른 차례로 돌려주기 때문에, 끊어 받는 사이에 빠지는 건이
+   생긴다. 2026년에 '보낸 이력' 을 이렇게 읽어 이미 보낸 분이 안 보낸
+   것으로 판정됐고, 같은 분에게 안내가 되풀이해 나갔다.
+
+   같은 값이 여러 건 있을 수 있는 칸(created_at 등)만으로는 모자라서,
+   겹치지 않는 칸(id)을 함께 지정해야 한다. */
 async function sbAll(path) {
+  if (path.indexOf("order=") < 0) {
+    throw new Error("sbAll: 순서(order)를 지정하지 않은 주소는 끊어 받을 수 없다 — " + path);
+  }
   const out = [];
   const step = 1000;
   for (let from = 0; ; from += step) {
@@ -147,10 +180,10 @@ async function sbAll(path) {
 async function reminderTargets(dateStr) {
   const rows = await sbAll(
     "/rest/v1/reservations?select=" + RESV_COLS +
-    "&date=eq." + encodeURIComponent(dateStr) + "&status=eq.reserved&order=created_at"
+    "&date=eq." + encodeURIComponent(dateStr) + "&status=eq.reserved&order=created_at,id"
   );
   const done = await sbAll(
-    "/rest/v1/notifications?select=reservation_id&kind=eq.reminder&status=eq.sent"
+    "/rest/v1/notifications?select=reservation_id&kind=eq.reminder&status=eq.sent&order=id"
   );
   const skip = {};
   done.forEach(function (d) { if (d.reservation_id) skip[d.reservation_id] = true; });
@@ -162,16 +195,50 @@ async function reminderTargets(dateStr) {
    안내 발송은 관람객 브라우저가 등록 직후 /api/notify 를 부르는 구조다.
    그 사이 신호가 끊기거나 창을 닫으면 발송이 일어나지 않고, 실패 기록조차
    남지 않는다. 그래서 날마다 한 번 훑어 빠진 사람에게 보낸다. */
-async function missedTargets() {
+/* 한국 시간 오늘을 'YYYY.MM.DD' 로. reservations.date 가 이 형식이다. */
+function kstToday() {
+  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const y = kst.getUTCFullYear();
+  const m = String(kst.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(kst.getUTCDate()).padStart(2, "0");
+  return y + "." + m + "." + d;
+}
+
+/* 예약 완료 안내를 끝내 못 받은 분을 찾는다.
+
+   예전에는 날짜도 횟수도 보지 않았다. 그래서 행사가 끝난 뒤에도
+   지난 쇼의 예약이 날마다 대상이 됐고, 발송이 거부되는 번호는
+   거부될 때마다 다시 대상이 되어 끝없이 재시도됐다.
+
+   이제 세 가지로 막는다.
+     · 아직 지나지 않은 쇼만 본다 (지난 쇼에 안내를 보낼 이유가 없다)
+     · 같은 예약에 실패가 쌓이면 더 시도하지 않는다
+     · 한 번에 가져오는 건수에 상한을 둔다 */
+async function missedTargets(opts) {
+  opts = opts || {};
+  const from = opts.from || kstToday();
+  const maxTries = opts.maxTries == null ? 3 : opts.maxTries;
+  const limit = opts.limit == null ? 300 : opts.limit;
+
   const rows = await sbAll(
-    "/rest/v1/reservations?select=" + RESV_COLS + "&status=eq.reserved&order=created_at"
+    "/rest/v1/reservations?select=" + RESV_COLS +
+    "&date=gte." + encodeURIComponent(from) +
+    "&status=eq.reserved&order=created_at,id"
   );
-  const done = await sbAll(
-    "/rest/v1/notifications?select=reservation_id&kind=eq.reserved&status=eq.sent"
+  const log = await sbAll(
+    "/rest/v1/notifications?select=reservation_id,status&kind=eq.reserved&order=id"
   );
-  const skip = {};
-  done.forEach(function (d) { if (d.reservation_id) skip[d.reservation_id] = true; });
-  return rows.filter(function (r) { return !skip[r.id]; });
+
+  const sent = {}, tries = {};
+  log.forEach(function (d) {
+    if (!d.reservation_id) return;
+    if (d.status === "sent") sent[d.reservation_id] = true;
+    else if (d.status === "failed") tries[d.reservation_id] = (tries[d.reservation_id] || 0) + 1;
+  });
+
+  return rows
+    .filter(function (r) { return !sent[r.id] && (tries[r.id] || 0) < maxTries; })
+    .slice(0, limit);
 }
 
 /* ---------- 문구 만들기 ----------

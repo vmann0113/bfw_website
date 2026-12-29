@@ -15,12 +15,14 @@
      · 비교는 한국시간 'YYYY-MM-DD HH:MM' 문자열로만 한다
    끄려면 OPEN_AT 을 빈 문자열로 둔다.
 
-   날짜·시각을 바꾸면 js/popup.js 의 openFrom 과
-   js/reserve.js 의 안내 문구도 함께 고쳐야 한다.
+   시각은 api/_season.js 의 OPEN_AT 에서 고친다.
+   브라우저 쪽 js/popup.js 의 openFrom 도 같은 값으로 맞춰야 한다.
    =========================================================== */
 const L = require("./_lib");
+const SEASON = require("./_season");
 
-const OPEN_AT = "2026-10-06 14:00";
+/* 회차 스위치는 api/_season.js 한 곳에만 둔다. 여기서는 읽기만 한다. */
+const OPEN_AT = SEASON.OPEN_AT;
 
 /* 한국시간 현재를 'YYYY-MM-DD HH:MM' 으로 */
 function kstNow() {

@@ -291,7 +291,7 @@
   function fetchRoster() {
     var b = $("btnRoster");
     if (b) { b.disabled = true; b.textContent = "받는 중…"; }
-    return Api.listReservations().then(function (rows) {
+    return Api.listForGate().then(function (rows) {
       var slim = (rows || []).map(function (r) {
         return { code: r.code, showId: r.showId, name: r.name, phone: r.phone,
                  source: r.source, titleKo: r.titleKo, showTitle: r.showTitle,

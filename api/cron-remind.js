@@ -13,6 +13,7 @@
    그래서 실행이 겹치거나 중간에 끊겨도 다시 부르면 이어서 보낸다.
    =========================================================== */
 const L = require("./_lib");
+const SEASON = require("./_season");
 
 /* 한국 시간 기준 '내일' 을 'YYYY.MM.DD' 로. shows/reservations 의
    date 컬럼이 이 형식의 문자열이다. */
@@ -37,12 +38,16 @@ const OPEN = require("./_open");
 
 module.exports = async (req, res) => {
   /* 행사 종료 잠금. 2026-11-03, 행사가 끝난 뒤에도 예약 완료 안내가
-     날마다 다시 나갔다. 아래 catchUp() 은 날짜를 보지 않고 '보낸 이력이 없는
-     예약' 을 모두 대상으로 삼기 때문이다. 발송이 실패한 건은 이력이 남지 않아
-     매일 다시 대상이 된다. vercel.json 의 자동 실행도 함께 지웠다.
-     다음 행사를 준비할 때 이 값을 false 로 돌린다. */
-  const ENDED = true;
-  if (ENDED) {
+     날마다 다시 나갔다.
+
+     원인은 세 가지였고 2026-12-29 에 모두 고쳤다.
+       · 아래 catchUp() 이 날짜를 보지 않아 지난 쇼까지 대상으로 삼았다
+       · 실패가 몇 번 쌓이든 다음 날 다시 시도했다
+       · '보낸 이력' 을 순서 없이 끊어 읽어, 보낸 분이 안 보낸 것으로 읽혔다
+
+     고쳤어도 잠금은 그대로 둔다. 행사가 끝났으므로 보낼 안내가 없다.
+     스위치는 api/_season.js 에서 고친다. */
+  if (SEASON.ENDED) {
     return L.json(res, 200, {
       ok: true, skipped: "ended",
       note: "행사가 종료되어 안내를 보내지 않습니다"
@@ -52,15 +57,29 @@ module.exports = async (req, res) => {
   const url = req.url || "";
   const dry = qs(url, "dry") === "1";
 
-  /* 이 주소는 바깥에서도 부를 수 있으므로 열어두지 않는다.
-     CRON_SECRET 을 넣어두면 Vercel 자동 실행이 그 값을 함께 보낸다.
-     건수만 보는 dry 조회는 개인정보가 없어 열어둔다. */
+  /* 바깥에서 함부로 부르지 못하게 막는다.
+
+     예전에는 CRON_SECRET 이 설정돼 있을 때만 검사했다. 설정이 비어 있으면
+     검사를 통째로 건너뛰어, 주소만 알면 누구나 부를 수 있었다.
+     설정이 지워졌을 때 조용히 공개로 바뀌는 쪽이 더 위험하므로
+     이제는 열쇠가 없으면 거절한다.
+
+     dry 조회도 함께 잠근다. 바꾸는 건 없지만 예약번호가 섞여 나오는데,
+     예약번호는 그대로 입장권을 여는 열쇠다. */
   const secret = process.env.CRON_SECRET || "";
-  if (!dry && secret) {
+  if (!secret) {
+    return L.json(res, 503, {
+      ok: false, error: "CRON_SECRET 미설정",
+      note: "환경변수 CRON_SECRET 을 설정해야 이 주소가 동작합니다"
+    });
+  }
+  {
     const auth = req.headers["authorization"] || "";
-    if (auth !== "Bearer " + secret) {
-      return L.json(res, 401, { ok: false, error: "unauthorized" });
-    }
+    const key = qs(req.url || "", "key") || "";
+    const ok = auth === "Bearer " + secret ||
+               (req.headers["x-cron-secret"] || "") === secret ||
+               key === secret;
+    if (!ok) return L.json(res, 401, { ok: false, error: "unauthorized" });
   }
 
   /* 안내 발송보다 먼저, 오픈 시각이 됐는지 확인한다.
@@ -94,7 +113,11 @@ module.exports = async (req, res) => {
      아무 기록 없이 누락된다. 날마다 한 번 훑어 메운다. */
   async function catchUp() {
     let miss = [];
-    try { miss = await L.missedTargets(); } catch (e) { return { error: "조회 실패" }; }
+    /* 한 번에 보내는 양을 전날 안내와 같은 상한으로 묶는다.
+       상한이 없으면 실행 시간 제한에 걸려 중간에 끊기고,
+       끊긴 뒤에는 어디까지 보냈는지 기록이 어긋난다. */
+    try { miss = await L.missedTargets({ limit: LIMIT }); }
+    catch (e) { return { error: "조회 실패", detail: String(e && e.message) }; }
     if (!miss.length) return { count: 0 };
     if (dry) return { count: miss.length, codes: miss.slice(0, 20).map(function (r) { return r.code; }) };
 
@@ -128,7 +151,7 @@ module.exports = async (req, res) => {
         return acc;
       }, {}),
       missed: await catchUp(),
-      note: secret ? "보안키 설정됨" : "CRON_SECRET 미설정 — 설정을 권합니다"
+      note: "보안키 확인됨"
     });
   }
 

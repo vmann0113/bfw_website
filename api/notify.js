@@ -11,9 +11,29 @@
    =========================================================== */
 const L = require("./_lib");
 
+/* 점검용 GET 은 관리자만 연다.
+
+   예전에는 아무나 열 수 있었고, ?history=1 로 알림톡 발송 이력이
+   그대로 나왔다. 본문에 관람객 이름과 예약 내역이 들어 있어
+   주소만 알면 명단이 통째로 읽혔다.
+
+   열쇠가 설정돼 있지 않으면 열어 주지 않는다(막는 쪽으로 실패한다).
+   설정이 지워졌을 때 조용히 공개로 바뀌는 쪽이 더 위험하다. */
+function isAdmin(req) {
+  const want = process.env.CRON_SECRET || "";
+  if (!want) return false;
+  const got = String(req.headers["x-cron-secret"] || (req.query && req.query.key) || "");
+  if (got.length !== want.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
+  return diff === 0;
+}
+
 module.exports = async (req, res) => {
   // GET : 발송하지 않고 설정 상태만 알려준다 (값은 내보내지 않음)
   if (req.method === "GET") {
+    /* 살아 있는지만 알려 준다. 관리 열쇠가 없으면 여기서 끝이다. */
+    if (!isAdmin(req)) return L.json(res, 200, { ok: true });
     // ?ip=1 : 이 함수가 바깥으로 나갈 때 쓰는 IP. 알리고 IP 등록에 필요해서 잰다.
     if (req.url && req.url.indexOf("ip=1") >= 0) {
       try {

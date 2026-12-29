@@ -104,6 +104,28 @@
   }
   function rpc(fn, args) { return rest("/rest/v1/rpc/" + fn, { method: "POST", body: args || {} }); }
 
+  /* 1000건씩 끊어서 전부 받는다.
+
+     서버는 한 번에 1000건까지만 주고, 잘렸다는 표시를 하지 않는다.
+     2026년에는 예약이 2784건이었는데 게이트 명단에 1000건만 저장돼,
+     인터넷이 끊긴 동안 나머지 분들이 전부 "명단에 없습니다"가 떴다.
+
+     순서를 반드시 지정한 주소에만 쓴다. 순서가 없으면 끊어 받을 때마다
+     다른 건이 섞여 들어와 빠지는 건이 생긴다. */
+  function restAll(path) {
+    var step = 1000, out = [];
+    function page(from) {
+      var sep = path.indexOf("?") >= 0 ? "&" : "?";
+      return rest(path + sep + "limit=" + step + "&offset=" + from).then(function (rows) {
+        rows = rows || [];
+        out = out.concat(rows);
+        if (rows.length < step) return out;
+        return page(from + step);
+      });
+    }
+    return page(0);
+  }
+
   /* ---------- normalize Supabase row → frontend shape ---------- */
   function fromRow(r) {
     if (!r) return null;
@@ -433,7 +455,7 @@
        화면 목록은 지금처럼 예약만 보여주고, 파일에만 네 갈래가 모두 들어간다. */
     listForExport: function () {
       if (!BACKEND) return Promise.resolve([]);
-      return rest("/rest/v1/reservations?select=*&status=in.(reserved,entered)&order=created_at.desc")
+      return restAll("/rest/v1/reservations?select=*&status=in.(reserved,entered)&order=created_at.desc,code.asc")
         .then(function (rows) { return (rows || []).map(fromRow); })
         .catch(function () { return []; });
     },
@@ -447,11 +469,26 @@
       }).catch(function () { return {}; });
     },
 
+    /* 게이트에 내려보낼 명단.
+
+       사전등록(reserved) 에 더해 현장등록(entered) 까지 담는다.
+       현장등록은 '입장완료' 상태로 저장되는데, 예약만 담던 때에는
+       현장등록하신 분을 이름으로도 찾을 수 없었다.
+
+       관람객 이름과 연락처가 노트북에 저장되므로 쇼 구분 없이
+       한 번만 받아 하루 뒤 스스로 지우는 지금 방식을 그대로 쓴다. */
+    listForGate: function () {
+      if (!BACKEND) return this.listReservations();
+      return restAll("/rest/v1/reservations?select=*&status=in.(reserved,entered)&order=created_at.desc,code.asc")
+        .then(function (rows) { return (rows || []).map(fromRow); })
+        .catch(function () { return []; });
+    },
+
     listReservations: function (showId) {
       if (BACKEND) {
-        var q = "/rest/v1/reservations?select=*&status=eq.reserved&order=created_at.desc";
+        var q = "/rest/v1/reservations?select=*&status=eq.reserved&order=created_at.desc,code.asc";
         if (showId) q += "&show_id=eq." + encodeURIComponent(showId);
-        return rest(q).then(function (rows) { return (rows || []).map(fromRow); }).catch(function () { return []; });
+        return restAll(q).then(function (rows) { return (rows || []).map(fromRow); }).catch(function () { return []; });
       }
       var list = BFW.loadResv().filter(function (r) { return r.status !== "cancelled"; });
       if (showId) list = list.filter(function (r) { return r.showId === showId; });
