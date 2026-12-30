@@ -1121,6 +1121,54 @@ body.has-demo-bar { padding-bottom: 54px; }
    '맨 위로' 단추가 그 자리에 떠 있으므로 한 칸 더 올린다. */
 .film__sound { right: var(--pad); bottom: calc(clamp(74px, 11vh, 96px) + 58px); }
 
+/* ---- 세로로 긴 화면(휴대폰·태블릿 세로) ----
+
+   영상은 가로 16 세로 9 다. 이걸 세로로 긴 화면에 꽉 채우면
+   좌우가 잘려 나간다. 375×812 에서 재 보니 가로의 26% 만 보였다.
+   무슨 장면인지 알 수 없는 수준이다.
+
+   그래서 이런 화면에서는 영상 전체를 보여 주고, 남는 위아래는
+   같은 장면을 크게 흐려서 깔아 메운다. 빈 검은 띠로 두는 것보다
+   훨씬 자연스럽고, 영상 색과도 이어진다. */
+.film__amb { display: none; }
+
+@media (max-aspect-ratio: 5/4) {
+  .film { display: grid; place-items: center; }
+
+  .film__amb {
+    display: block;
+    position: absolute; inset: 0;
+    background: #06102c url("../images/press-poster.jpg") center/cover no-repeat;
+    filter: blur(36px) brightness(.42) saturate(1.15);
+    transform: scale(1.25);        /* 흐림 때문에 가장자리가 비는 걸 막는다 */
+    pointer-events: none;
+  }
+
+  /* 가장자리로 갈수록 어둡게 모아 준다. 가운데 영상에 눈이 간다. */
+  .film::after {
+    content: "";
+    position: absolute; inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(132% 64% at 50% 50%,
+      transparent 28%,
+      color-mix(in oklch, var(--cobalt-deep) 66%, transparent) 100%);
+  }
+
+  .film__video {
+    position: relative;
+    z-index: 2;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    box-shadow: 0 26px 64px rgba(0, 0, 0, .5);
+  }
+
+  .film__sound { z-index: 3; }
+}
+
 @media (max-width: 720px) {
   .vsound { width: 40px; height: 40px; }
   .vsound svg { width: 18px; height: 18px; }
