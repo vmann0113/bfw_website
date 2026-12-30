@@ -1022,3 +1022,74 @@ html.intro .r.in { opacity: 1; transform: none; }
 #demoBar b { font-weight: 700; }
 body.has-demo-bar { padding-bottom: 54px; }
 @media (max-width: 560px) { #demoBar { font-size: .8rem; padding: 10px 12px; } }
+
+
+/* =========================================================
+   대문 홍보영상 · 프레스브리핑 영상
+   (2026.12 추가)
+
+   대문은 배경 사진 위에 영상을 겹쳐 깐다. 영상이 아직 안 받아졌거나
+   못 트는 환경에서는 사진이 그대로 보인다. 글자 위 가림막(veil)은
+   그대로라 제목 가독성은 달라지지 않는다.
+   ========================================================= */
+.hero__video {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity .9s ease;
+}
+.hero__video.is-on { opacity: 1; }
+
+/* 소리 단추 : 대문과 영상 칸이 같은 모양을 쓴다 */
+.hero__sound,
+.filmbox__sound {
+  position: absolute;
+  z-index: 4;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 15px;
+  border: 1px solid color-mix(in oklch, var(--paper) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, #000 42%, transparent);
+  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  color: var(--paper);
+  font-size: .78rem; letter-spacing: .04em;
+  cursor: pointer;
+  transition: background .25s ease, border-color .25s ease;
+}
+.hero__sound:hover,
+.filmbox__sound:hover { background: color-mix(in oklch, #000 62%, transparent); }
+.hero__sound.is-on,
+.filmbox__sound.is-on { border-color: var(--paper); }
+.hero__sound .ico,
+.filmbox__sound .ico { font-size: .9rem; line-height: 1; }
+
+.hero__sound { right: var(--pad); top: clamp(86px, 12vh, 128px); }
+/* 아래쪽은 고정 띠(.cta-bar)와 세로 글씨(.scroll-cue)가 차지해서 위에 둔다 */
+
+/* ---- 프레스브리핑 영상 칸 ---- */
+.filmbox {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+.filmbox__video {
+  display: block;
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+.filmbox__sound { right: 14px; bottom: 14px; }
+
+@media (max-width: 720px) {
+  .filmbox { border-radius: 8px; }
+  .hero__sound,
+  .filmbox__sound { padding: 7px 12px; font-size: .72rem; }
+}
+
+/* 움직임을 줄여 달라고 설정한 사람에게는 영상을 틀지 않는다 */
+@media (prefers-reduced-motion: reduce) {
+  .hero__video { display: none; }
+}
