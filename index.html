@@ -127,8 +127,12 @@
 
   <div class="scroll-cue">SCROLL TO EXPLORE</div>
 
-  <button class="hero__sound" id="heroSound" type="button" aria-pressed="false" hidden>
-    <span class="ico" aria-hidden="true">♪</span><span class="t">소리 켜기</span>
+  <button class="vsound hero__sound" id="heroSound" type="button" aria-pressed="false" aria-label="소리 켜기" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path class="vs-body" d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" />
+      <g class="vs-wave"><path d="M15.4 9.3a4 4 0 0 1 0 5.4" /><path d="M17.9 7a7.6 7.6 0 0 1 0 10" /></g>
+      <g class="vs-mute"><path d="M16.3 9.8l4.4 4.4" /><path d="M20.7 9.8l-4.4 4.4" /></g>
+    </svg>
   </button>
 
   <div class="hero__content">
@@ -160,8 +164,12 @@
 <!-- ================= PRESS BRIEFING FILM ================= -->
 <section class="film" id="film">
   <video class="film__video" id="filmVideo" muted loop playsinline preload="none" poster="images/press-poster.jpg"></video>
-  <button class="film__sound" id="filmSound" type="button" aria-pressed="false">
-    <span class="ico" aria-hidden="true">♪</span><span class="t">소리 켜기</span>
+  <button class="vsound film__sound" id="filmSound" type="button" aria-pressed="false" aria-label="소리 켜기">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path class="vs-body" d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z" />
+      <g class="vs-wave"><path d="M15.4 9.3a4 4 0 0 1 0 5.4" /><path d="M17.9 7a7.6 7.6 0 0 1 0 10" /></g>
+      <g class="vs-mute"><path d="M16.3 9.8l4.4 4.4" /><path d="M20.7 9.8l-4.4 4.4" /></g>
+    </svg>
   </button>
 </section>
 
@@ -410,6 +418,13 @@
     </div>
   </div>
 </section>
+
+<!-- 맨 위로 -->
+<button class="to-top" id="toTop" type="button" aria-label="맨 위로">
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M12 19V6" /><path d="M6.2 11.5L12 5.7l5.8 5.8" />
+  </svg>
+</button>
 
 <!-- ================= FOOTER ================= -->
 <div class="cta-bar" id="ctaBar">

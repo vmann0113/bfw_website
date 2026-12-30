@@ -1041,28 +1041,65 @@ body.has-demo-bar { padding-bottom: 54px; }
 }
 .hero__video.is-on { opacity: 1; }
 
-/* 소리 단추 : 대문과 영상 칸이 같은 모양을 쓴다 */
-.hero__sound,
-.film__sound {
+/* 영상이 돌 때는 가림막을 한 겹 더 깐다.
+   영상에는 밝은 구간이 있어서, 흰 제목이 그대로는 묻힌다.
+   사진만 있을 때는 그럴 일이 없으므로 영상이 뜬 뒤에만 건다. */
+.hero__video.is-on ~ .hero__veil {
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--cobalt-deep) 55%, transparent) 0%, transparent 32%),
+    linear-gradient(0deg, color-mix(in oklch, var(--cobalt-deep) 50%, transparent) 0%, transparent 38%),
+    color-mix(in oklch, var(--cobalt-deep) 30%, transparent);
+}
+
+/* 소리 단추 : 글자 없이 동그란 아이콘 하나.
+   꺼져 있으면 X, 켜져 있으면 소리 결이 뜬다.
+   꺼져 있는 동안에는 테두리가 한 겹 번져 나가 눌러 보라고 알린다. */
+.vsound {
   position: absolute;
   z-index: 4;
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 9px 15px;
-  border: 1px solid color-mix(in oklch, var(--paper) 45%, transparent);
-  border-radius: 999px;
-  background: color-mix(in oklch, #000 42%, transparent);
-  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  width: 46px; height: 46px;
+  padding: 0;
+  display: grid; place-items: center;
+  border: 1px solid color-mix(in oklch, var(--paper) 36%, transparent);
+  border-radius: 50%;
+  background: color-mix(in oklch, #000 32%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
   color: var(--paper);
-  font-size: .78rem; letter-spacing: .04em;
   cursor: pointer;
-  transition: background .25s ease, border-color .25s ease;
+  transition: background .3s ease, border-color .3s ease, transform .3s ease;
 }
-.hero__sound:hover,
-.film__sound:hover { background: color-mix(in oklch, #000 62%, transparent); }
-.hero__sound.is-on,
-.film__sound.is-on { border-color: var(--paper); }
-.hero__sound .ico,
-.film__sound .ico { font-size: .9rem; line-height: 1; }
+.vsound:hover { background: color-mix(in oklch, #000 58%, transparent); transform: scale(1.07); }
+.vsound:active { transform: scale(.95); }
+.vsound:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.vsound.is-on { border-color: color-mix(in oklch, var(--paper) 78%, transparent); }
+
+.vsound svg { width: 21px; height: 21px; display: block; }
+.vsound .vs-body { fill: currentColor; }
+.vsound .vs-wave,
+.vsound .vs-mute {
+  fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round;
+}
+.vsound .vs-wave { opacity: 0; transition: opacity .3s ease; }
+.vsound .vs-mute { opacity: 1; transition: opacity .3s ease; }
+.vsound.is-on .vs-wave { opacity: 1; }
+.vsound.is-on .vs-mute { opacity: 0; }
+
+.vsound::after {
+  content: "";
+  position: absolute; inset: -1px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklch, var(--paper) 55%, transparent);
+  pointer-events: none;
+  animation: vsoundRing 2.9s ease-out infinite;
+}
+.vsound.is-on::after { animation: none; opacity: 0; }
+@keyframes vsoundRing {
+  0%   { opacity: .5; transform: scale(1); }
+  70%  { opacity: 0;  transform: scale(1.5); }
+  100% { opacity: 0;  transform: scale(1.5); }
+}
 
 .hero__sound { right: var(--pad); top: clamp(86px, 12vh, 128px); }
 /* 아래쪽은 고정 띠(.cta-bar)와 세로 글씨(.scroll-cue)가 차지해서 위에 둔다 */
@@ -1080,15 +1117,73 @@ body.has-demo-bar { padding-bottom: 54px; }
   width: 100%; height: 100%;
   object-fit: cover;
 }
-/* 아래쪽 고정 띠(.cta-bar)보다 위에 올려 둔다 */
-.film__sound { right: var(--pad); bottom: clamp(74px, 11vh, 96px); }
+/* 아래쪽 고정 띠(.cta-bar)보다 위에 올려 둔다.
+   '맨 위로' 단추가 그 자리에 떠 있으므로 한 칸 더 올린다. */
+.film__sound { right: var(--pad); bottom: calc(clamp(74px, 11vh, 96px) + 58px); }
 
 @media (max-width: 720px) {
-  .hero__sound,
-  .film__sound { padding: 7px 12px; font-size: .72rem; }
+  .vsound { width: 40px; height: 40px; }
+  .vsound svg { width: 18px; height: 18px; }
+  .film__sound { bottom: calc(clamp(74px, 11vh, 96px) + 50px); }
+  .to-top { width: 40px; height: 40px; }
+  .to-top svg { width: 17px; height: 17px; }
+}
+
+/* ---- 맨 위로 ----
+   대문을 지나면 떠오르고, 맨 위에서는 사라진다.
+   소리 단추와 같은 모양을 쓴다. */
+.to-top {
+  position: fixed;
+  right: var(--pad);
+  bottom: clamp(74px, 11vh, 96px);
+  z-index: 61;                      /* 아래쪽 고정 띠(60)보다 위 */
+  width: 46px; height: 46px;
+  padding: 0;
+  display: grid; place-items: center;
+  border: 1px solid color-mix(in oklch, var(--paper) 36%, transparent);
+  border-radius: 50%;
+  background: color-mix(in oklch, #000 42%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.15);
+  color: var(--paper);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity .35s ease, transform .35s ease, visibility .35s,
+              background .3s ease, border-color .3s ease;
+}
+.to-top.is-on { opacity: 1; visibility: visible; transform: none; }
+.to-top:hover {
+  background: color-mix(in oklch, #000 66%, transparent);
+  border-color: color-mix(in oklch, var(--paper) 72%, transparent);
+  transform: translateY(-2px);
+}
+.to-top:active { transform: scale(.95); }
+.to-top:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.to-top svg {
+  width: 19px; height: 19px; display: block;
+  fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* 움직임을 줄여 달라고 설정한 사람에게는 번지는 테를 쓰지 않는다 */
+@media (prefers-reduced-motion: reduce) {
+  .vsound::after { animation: none; opacity: 0; }
+  .vsound { transition: none; }
 }
 
 /* 움직임을 줄여 달라고 설정한 사람에게는 영상을 틀지 않는다 */
 @media (prefers-reduced-motion: reduce) {
   .hero__video { display: none; }
 }
+
+
+/* =========================================================
+   섹션마다 한 칸씩 부드럽게 서기
+
+   실제 동작은 js/video.js 에 있다. 여기서는 한 가지만 한다.
+   우리가 직접 화면을 밀어 줄 때 브라우저 자체 부드러움(scroll-behavior)
+   을 꺼 둔다. 둘이 겹치면 움직임이 끊겨 보인다.
+   ========================================================= */
+html.gliding { scroll-behavior: auto; }
