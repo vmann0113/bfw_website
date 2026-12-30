@@ -1111,10 +1111,13 @@ body.has-demo-bar { padding-bottom: 54px; }
   overflow: hidden;
   background: #000;
 }
+/* 아래쪽 고정 띠(.cta-bar)가 덮는 만큼 비우고 끝낸다.
+   영상 밑자락에 글자가 얹힌 구간이 있어서, 그대로 두면 띠에 가려
+   잘려 보인다. 띠 높이는 js/video.js 가 재서 --cta-h 로 넣어 준다. */
 .film__video {
-  position: absolute; inset: 0;
+  position: absolute;
+  inset: 0 0 var(--cta-h, 0px) 0;
   display: block;
-  width: 100%; height: 100%;
   object-fit: cover;
 }
 /* 아래쪽 고정 띠(.cta-bar)보다 위에 올려 둔다.
@@ -1133,7 +1136,24 @@ body.has-demo-bar { padding-bottom: 54px; }
 .film__amb { display: none; }
 
 @media (max-aspect-ratio: 5/4) {
-  .film { display: grid; place-items: center; }
+  /* 대문도 같은 방식. 잘라내는 대신 영상 전체를 보여 준다.
+     둘레는 원래 쓰던 대문 배경 그림이 그대로 메운다.
+     영상은 제목에 가리지 않게 위쪽에 앉힌다. */
+  .hero__video {
+    object-fit: contain;
+    object-position: 50% 11%;
+  }
+
+  /* 제목이 화면을 거의 다 차지해서 영상이 설 자리가 없었다.
+     세로 화면에서만 제목을 줄여 위쪽을 비운다.
+     (index.html 의 style="height: 500px" 를 눌러야 해서 important) */
+  .hero__title-img { height: 330px !important; }
+
+  .film {
+    display: grid;
+    place-items: center;
+    padding-bottom: var(--cta-h, 0px);   /* 고정 띠를 뺀 자리의 한가운데 */
+  }
 
   .film__amb {
     display: block;

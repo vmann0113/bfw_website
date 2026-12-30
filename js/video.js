@@ -199,6 +199,23 @@
     glideTo = glide;
   }
 
+  /* ---- 아래쪽 고정 띠 높이 ----
+     영상 밑자락 글자가 띠에 가리지 않게, 띠가 덮는 높이를 재어
+     CSS 에 넘긴다. 띠 안의 글과 단추가 바뀌면 높이도 달라지므로
+     크기가 변할 때마다 다시 잰다. */
+  var bar = document.getElementById("ctaBar");
+  if (bar) {
+    var measure = function () {
+      var r = bar.getBoundingClientRect();
+      root.style.setProperty("--cta-h", Math.round(r.height) + "px");
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("load", measure);
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(bar);
+    else setTimeout(measure, 600);
+  }
+
   /* ---- 맨 위로 ----
      대문을 지나면 떠오른다. 눌러서 한 번에 맨 위로 올라간다. */
   var toTop = document.getElementById("toTop");
