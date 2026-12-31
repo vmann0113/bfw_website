@@ -22,6 +22,9 @@
    =========================================================== */
 const L = require("./_lib");
 
+/* 원문이 아니라 옮겨 실은 곳. 링크를 눌러도 해당 언론사로 가지 않는다. */
+const BOUNCE = /(^https?:\/\/[^/]*\.)?(msn\.com|news\.naver\.com|v\.daum\.net|news\.google\.com)\//i;
+
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -91,6 +94,10 @@ async function bing(q, page) {
     const b = parts[i].split("</item>")[0];
     const link = realUrl(tag(b, "link"));
     if (!link || /bing\.com/.test(link)) continue;
+    /* MSN 등으로 옮겨 실린 글은 건너뛴다. 원문 언론사로 가지 않고,
+       기사 대표 사진도 들어 있지 않다. 같은 기사가 원래 매체 이름으로
+       따로 잡히는 경우가 많다. */
+    if (BOUNCE.test(link)) continue;
     out.push({
       title: tag(b, "title"),
       link: link,
@@ -146,12 +153,36 @@ function pickImage(htmlText, base) {
   return null;
 }
 
+/* Bing 이 주는 매체 이름은 더러 영문이거나 주소 그대로다
+   (viva100.com, metroseoul 같은 식). 기사 쪽에 한글 이름이 적혀
+   있으면 그걸 쓴다. */
+function pickSite(htmlText) {
+  const pats = [
+    /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:site_name["']/i
+  ];
+  for (const p of pats) {
+    const m = p.exec(htmlText);
+    if (m) {
+      const v = decode(m[1]).trim();
+      if (v) return v;
+    }
+  }
+  return "";
+}
+
+const HANGUL = /[가-힣]/;
+
 async function addImage(row) {
   try {
-    const page = await text(row.link, 9000);
-    row.image = pickImage(page.slice(0, 250000), row.link);
+    const page = (await text(row.link, 9000)).slice(0, 250000);
+    row.image = pickImage(page, row.link);
+    if (!HANGUL.test(row.source)) {
+      const site = pickSite(page);
+      if (site && HANGUL.test(site)) row.source = site;
+    }
   } catch (e) {
-    row.image = null;
+    row.image = row.image || null;
   }
   return row;
 }
@@ -163,10 +194,50 @@ async function addImages(rows, width) {
   }
 }
 
-/* 같은 기사가 여러 매체에 실리거나 제목만 조금 다른 경우가 많다.
-   띄어쓰기·따옴표·기호를 지운 알맹이로 견준다. */
+/* ---------- 같은 사건 걸러 내기 ----------
+
+   한 사건을 여러 매체가 같은 날 조금씩 다른 제목으로 쓴다.
+   그대로 두면 똑같아 보이는 카드가 나란히 뜬다.
+
+   제목이 꼭 같은 경우만 막아서는 부족하고, 제목이 얼마나 닮았는지로만
+   재면 서로 다른 기사까지 묶여 버린다(실제로 재 보니 같은 사건은
+   0.19~0.70, 다른 사건도 0.38 까지 나왔다). 그래서 두 가지를 함께 본다.
+
+     같은 날짜에 나왔고   +   제목이 어느 정도 닮았으면   →  같은 사건
+
+   날짜가 다르면 아무리 닮아도 따로 둔다. 후속 보도일 수 있다. */
+
 function fingerprint(title) {
   return String(title || "").replace(/[^가-힣a-zA-Z0-9]/g, "").toLowerCase();
+}
+
+/* 글자 두 개씩 끊어 만든 조각들이 얼마나 겹치는지 (0~1) */
+function likeness(a, b) {
+  const cut = function (s) {
+    const out = new Set();
+    for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+    return out;
+  };
+  const A = cut(fingerprint(a)), B = cut(fingerprint(b));
+  if (!A.size || !B.size) return 0;
+  let both = 0;
+  A.forEach(function (x) { if (B.has(x)) both++; });
+  return both / (A.size + B.size - both);
+}
+
+const SAME_DAY_LIKENESS = 0.32;
+
+function dayOf(iso) {
+  return iso ? String(iso).slice(0, 10) : "";
+}
+
+function isRerun(title, day, pool) {
+  if (!day) return false;
+  for (let i = 0; i < pool.length; i++) {
+    if (pool[i].day !== day) continue;
+    if (likeness(title, pool[i].title) >= SAME_DAY_LIKENESS) return true;
+  }
+  return false;
 }
 
 module.exports = async (req, res) => {
@@ -192,12 +263,14 @@ module.exports = async (req, res) => {
   /* 1) 이미 가진 기사를 불러와 견줄 거리를 만든다. */
   let known = [];
   try {
-    known = await L.sb("/rest/v1/news_items?select=link,title&order=id.desc&limit=800");
+    known = await L.sb("/rest/v1/news_items?select=link,title,published_at&order=id.desc&limit=800");
   } catch (e) {
     return L.json(res, 500, { ok: false, error: "db-read", detail: String(e.message || e) });
   }
   const seenLink = new Set(known.map((x) => x.link));
   const seenTitle = new Set(known.map((x) => fingerprint(x.title)));
+  /* 같은 날 같은 사건인지 견줄 거리 */
+  const pool = known.map((x) => ({ title: x.title, day: dayOf(x.published_at) }));
 
   /* 2) 찾아 모은다. 하나가 실패해도 나머지는 계속한다. */
   const fresh = [];
@@ -231,14 +304,17 @@ module.exports = async (req, res) => {
       if (!MUST.some((w) => title.includes(w))) continue;
       const fp = fingerprint(title);
       if (seenLink.has(r.link) || seenTitle.has(fp)) continue;
+      const when = r.pubDate ? new Date(r.pubDate) : null;
+      const iso = when && !isNaN(when) ? when.toISOString() : null;
+      if (isRerun(title, dayOf(iso), pool)) continue;
       seenLink.add(r.link);
       seenTitle.add(fp);
-      const when = r.pubDate ? new Date(r.pubDate) : null;
+      pool.push({ title: title, day: dayOf(iso) });
       fresh.push({
         link: r.link,
         title: title,
         source: r.source || "",
-        published_at: when && !isNaN(when) ? when.toISOString() : null,
+        published_at: iso,
         image: null,
         keyword: item.group
       });
