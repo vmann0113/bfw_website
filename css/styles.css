@@ -1282,3 +1282,81 @@ html.gliding { scroll-behavior: auto; }
   border-color: var(--cobalt);
   color: var(--paper);
 }
+
+/* ---------- HISTORY (연혁) ----------
+   해마다 넉 장이 나란히 선다. 화면이 좁아지면 두 장, 한 장으로 접힌다.
+   표로 짜면 휴대폰에서 좌우가 잘려 나가서 해마다 한 칸으로 끊었다. */
+.hy-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+.hy {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px 22px 20px;
+}
+.hy__year {
+  font-family: var(--disp);
+  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+  line-height: 1;
+  letter-spacing: .01em;
+  color: var(--cobalt);
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.hy__block + .hy__block { margin-top: 18px; }
+.hy__name {
+  font-size: .86rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.hy__rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: .84rem;
+  line-height: 1.45;
+}
+.hy__rows dt {
+  font-family: var(--mono);
+  font-size: .68rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  padding-top: .18em;
+  white-space: nowrap;
+}
+.hy__rows dd { margin: 0; color: var(--ink-soft); font-weight: 600; }
+.hy__host {
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: .78rem;
+  color: var(--ink-mute);
+  line-height: 1.4;
+}
+.hy__host span {
+  display: block;
+  font-family: var(--mono);
+  font-size: .66rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.hy-foot {
+  margin: 26px 0 0;
+  font-size: .9rem;
+  color: var(--ink-soft);
+  line-height: 1.6;
+}
+.hy-foot strong { color: var(--cobalt); font-weight: 700; }
+
+@media (max-width: 980px) { .hy-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .hy-grid { grid-template-columns: 1fr; } }
