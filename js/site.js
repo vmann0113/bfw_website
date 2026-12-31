@@ -252,16 +252,24 @@
   }
 
   /* ---------- PRESS (news cards) ---------- */
+  /* 기사 대표 사진은 해당 언론사 서버에서 바로 가져온다. 더러
+     바깥에서 불러 가는 걸 막아 둔 곳이 있어 그림이 깨질 수 있다.
+     그때는 매체 이름을 쓴 칸으로 조용히 되돌린다. */
+  function pressFallback(box, source) {
+    box.className = "pc__thumb empty";
+    box.innerHTML = "<span></span>";
+    box.firstChild.textContent = source;
+  }
   function pressCard(it) {
     var host = "";
     try { host = it.link ? new URL(it.link).hostname.replace(/^www\./, "") : ""; } catch (e) {}
     var source = it.source || host || "기사";
-    var thumb = it.image
-      ? '<div class="pc__thumb" style="background-image:url(\'' + esc(it.image) + '\')"></div>'
-      : '<div class="pc__thumb empty"><span>' + esc(source) + "</span></div>";
-    return el(
+    var node = el(
       '<a class="pcard" href="' + esc(it.link || "#") + '" target="_blank" rel="noopener">' +
-        thumb +
+        '<div class="pc__thumb' + (it.image ? "" : " empty") + '">' +
+          (it.image ? '<img alt="" loading="lazy" referrerpolicy="no-referrer">'
+                    : "<span>" + esc(source) + "</span>") +
+        "</div>" +
         '<div class="pc__body">' +
           '<div class="pc__meta"><span class="pc__src">' + esc(source) + "</span>" +
             (it.date ? '<span class="pc__date">' + esc(it.date) + "</span>" : "") + "</div>" +
@@ -270,6 +278,12 @@
         '<span class="pc__arrow">↗</span>' +
       "</a>"
     );
+    var img = node.querySelector("img");
+    if (img) {
+      img.addEventListener("error", function () { pressFallback(img.parentNode, source); });
+      img.src = it.image;
+    }
+    return node;
   }
   function renderPress(items) {
     var grid = document.getElementById("pressGrid");

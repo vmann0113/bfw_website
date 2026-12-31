@@ -630,7 +630,9 @@ a.ly-logo:hover .ly-logo__tile { border-color: var(--ocean); transform: translat
 @media (max-width: 540px){ .press-grid { grid-template-columns: 1fr; } }
 .pcard { position: relative; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--paper-2); transition: border-color .2s, transform .15s, box-shadow .2s; }
 .pcard:hover { border-color: color-mix(in oklch, var(--ocean) 45%, var(--line)); transform: translateY(-3px); box-shadow: 0 14px 34px -18px rgba(0,0,0,.4); }
-.pc__thumb { aspect-ratio: 16/10; background-size: cover; background-position: center; background-color: color-mix(in oklch, var(--ink) 8%, transparent); }
+.pc__thumb { position: relative; aspect-ratio: 16/10; overflow: hidden; background-size: cover; background-position: center; background-color: color-mix(in oklch, var(--ink) 8%, transparent); }
+.pc__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease); }
+.pcard:hover .pc__thumb img { transform: scale(1.04); }
 .pc__thumb.empty { display: grid; place-items: center; background: var(--ink); }
 .pc__thumb.empty span { font-family: var(--disp); font-weight: 700; text-transform: uppercase; font-size: 1.1rem; color: var(--paper); letter-spacing: .02em; padding: 0 14px; text-align: center; text-wrap: balance; }
 .pc__body { padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 9px; flex: 1; }

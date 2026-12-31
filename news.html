@@ -99,15 +99,33 @@
 
   function card(it) {
     var src = it.source || "기사";
-    var thumb = it.image
-      ? '<div class="pc__thumb" style="background-image:url(\'' + esc(it.image) + '\')"></div>'
-      : '<div class="pc__thumb empty"><span>' + esc(src) + "</span></div>";
     return '<a class="pcard" href="' + esc(it.link) + '" target="_blank" rel="noopener">' +
-      thumb +
+      '<div class="pc__thumb' + (it.image ? "" : " empty") + '">' +
+        (it.image
+          ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + esc(it.image) +
+            '" data-src="' + esc(src) + '">'
+          : "<span>" + esc(src) + "</span>") +
+      "</div>" +
       '<div class="pc__body"><div class="pc__meta"><span class="pc__src">' + esc(src) + "</span>" +
       (it.date ? '<span class="pc__date">' + esc(it.date) + "</span>" : "") + "</div>" +
       '<div class="pc__title">' + esc(it.title) + "</div></div>" +
       '<span class="pc__arrow">↗</span></a>';
+  }
+
+  /* 언론사 쪽에서 그림을 막으면 매체 이름 칸으로 되돌린다 */
+  function wireImages() {
+    grid.querySelectorAll(".pc__thumb img").forEach(function (img) {
+      img.addEventListener("error", function () {
+        var box = img.parentNode;
+        var name = img.getAttribute("data-src") || "기사";
+        box.className = "pc__thumb empty";
+        box.innerHTML = "<span></span>";
+        box.firstChild.textContent = name;
+      });
+      if (img.complete && img.naturalWidth === 0) {
+        img.dispatchEvent(new Event("error"));
+      }
+    });
   }
 
   function draw(items) {
@@ -116,6 +134,7 @@
       return;
     }
     grid.innerHTML = items.map(card).join("");
+    wireImages();
   }
 
   function load(group) {
