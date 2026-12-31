@@ -644,6 +644,24 @@
       if (BACKEND) return rpc("press_undo_check_in", { p_id: id }).then(function (d) { return fromPressRow(d && d.application); }).catch(function () { return null; });
       return Promise.resolve(BFW.undoPressCheckIn(id));
     },
+    /* ---- 언론 보도 : 자동으로 모은 기사 ----
+       기사는 서버(api/news-collect.js)가 하루 한 번 쌓는다. 운영자는
+       보기와 숨기기만 한다. 숨긴 기사는 관람객 화면에서 사라진다. */
+    newsList: function () {
+      if (!BACKEND) return Promise.resolve([]);
+      return rest("/rest/v1/news_items?select=id,title,source,link,published_at,hidden,keyword" +
+                  "&order=published_at.desc,id.desc&limit=200")
+        .then(function (rows) { return rows || []; })
+        .catch(function () { return []; });
+    },
+    newsSetHidden: function (id, hidden) {
+      if (!BACKEND) return Promise.resolve(false);
+      return rest("/rest/v1/news_items?id=eq." + encodeURIComponent(id), {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: { hidden: !!hidden }
+      }).then(function () { return true; }).catch(function () { return false; });
+    },
     pressDelete: function (id) {
       if (BACKEND) return rest("/rest/v1/press_applications?id=eq." + encodeURIComponent(id), { method: "DELETE" }).then(function () { return true; }).catch(function () { return false; });
       return Promise.resolve(BFW.deletePressApp(id));

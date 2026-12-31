@@ -1255,3 +1255,28 @@ body.has-demo-bar { padding-bottom: 54px; }
    을 꺼 둔다. 둘이 겹치면 움직임이 끊겨 보인다.
    ========================================================= */
 html.gliding { scroll-behavior: auto; }
+
+
+/* ---- 언론 보도 : 기사 더 보기 줄 ---- */
+.news-foot {
+  margin-top: clamp(18px, 2.4vw, 28px);
+  display: flex;
+  justify-content: center;
+}
+.news-foot .press-more {
+  display: inline-block;
+  padding: 13px 26px;
+  border: 1px solid color-mix(in oklch, var(--ink) 18%, transparent);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: .82rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  transition: background .3s ease, border-color .3s ease, color .3s ease;
+}
+.news-foot .press-more:hover {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  color: var(--paper);
+}

@@ -191,23 +191,44 @@
       <section class="panel" data-panel="press">
         <div class="panel__head">
           <h2>언론 보도</h2>
-          <p>Media 섹션에 기사 카드로 표시됩니다. 수동 등록은 언제나 보이며, 자동 수집(네이버 뉴스)을 켜면 함께 합쳐서 노출됩니다.</p>
+          <p>홈페이지 <b>In the Press</b> 코너에 기사 카드로 표시됩니다. 자동으로 모은 기사와 손으로 넣은 기사가 함께 나옵니다.</p>
         </div>
         <div class="card">
-          <h3>자동 수집 (네이버 뉴스)</h3>
+          <h3>자동으로 모은 기사</h3>
+          <p class="hint" style="margin:0 0 14px">
+            매일 아침 부산패션위크·부산 패션·한국 패션 관련 기사를 찾아 자동으로 올립니다.
+            따로 켜고 끌 것은 없습니다. 올리고 싶지 않은 기사만 <b>숨기기</b>를 누르세요.
+            숨긴 기사는 홈페이지에서 즉시 사라지고, 이 목록에는 그대로 남습니다.
+          </p>
+          <div class="field" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <button class="btn ghost" id="newsReload" type="button">목록 새로고침</button>
+            <label style="display:flex;align-items:center;gap:8px;font-size:.92rem">
+              <input type="checkbox" id="newsShowHidden" /> 숨긴 기사도 보기
+            </label>
+            <span class="hint" id="newsCount" style="margin:0"></span>
+          </div>
+          <div class="items" id="newsItems"></div>
+        </div>
+
+        <div class="card">
+          <h3>자동 수집 설정</h3>
           <div class="field" style="display:flex;align-items:center;gap:12px">
             <label class="switch"><input type="checkbox" id="pressAuto" /><span class="track"></span></label>
-            <span>자동 수집 사용 (아래 프록시 URL 필요)</span>
+            <span>자동 수집 사용</span>
           </div>
           <div class="row">
-            <div class="field"><label>검색어</label><input type="text" id="pressQuery" placeholder="부산패션위크" /></div>
-            <div class="field"><label>표시 개수</label><input type="number" id="pressCount" min="1" max="24" placeholder="6" /></div>
+            <div class="field"><label>검색어<span class="sub"> · 전체 기사 보기 링크에만 쓰입니다</span></label><input type="text" id="pressQuery" placeholder="부산패션위크" /></div>
+            <div class="field"><label>메인에 표시할 개수</label><input type="number" id="pressCount" min="1" max="24" placeholder="6" /></div>
           </div>
           <div class="field">
-            <label>프록시 URL<span class="sub"> · 네이버 API를 호출하는 내 서버 주소</span></label>
-            <input type="url" id="pressProxy" placeholder="https://your-app.vercel.app/api/news (PRESS_SETUP.md 참고)" />
-            <p class="hint" style="margin:6px 0 0">네이버 API는 키 노출·CORS 때문에 브라우저에서 직접 호출할 수 없습니다. PRESS_SETUP.md의 서버 함수를 배포하고 그 주소를 넣으세요.</p>
+            <label>기사 주소<span class="sub"> · 기사를 내려주는 서버 주소</span></label>
+            <input type="url" id="pressProxy" placeholder="/api/news" />
+            <p class="hint" style="margin:6px 0 0">기본값은 <b>/api/news</b> 입니다. 특별한 일이 없으면 그대로 두세요.</p>
           </div>
+          <p class="hint" style="margin:10px 0 0">
+            이 설정은 지금 쓰는 이 브라우저에만 저장됩니다. 관람객에게 보이는 값은
+            홈페이지 파일에 미리 넣어 두었으니, 바꿔야 할 일이 생기면 관리 담당자에게 말씀하세요.
+          </p>
         </div>
         <div class="card">
           <h3>수동 등록 기사</h3>

@@ -138,6 +138,7 @@
       if (tab === "seats") withStaff(initSeats);
       if (tab === "reservations") withStaff(renderResv);
       if (tab === "pressvisit") withStaff(renderPressApps);
+      if (tab === "press") withStaff(loadNews);
       if (tab === "checkin") withStaff(initCheckin);
       if (tab !== "checkin") stopScan();
     });
@@ -388,6 +389,81 @@
     renderPress(); markDirty();
   });
 
+  /* ---------- 자동으로 모은 기사 ----------
+     이 목록은 설정이 아니라 서버에 쌓인 자료다. 저장 단추와 상관없이
+     누르는 즉시 서버에 반영된다. 그래서 markDirty() 를 부르지 않는다. */
+  var newsRows = [];
+
+  function newsDate(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var k = new Date(d.getTime() + 9 * 3600 * 1000);
+    var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+    return k.getUTCFullYear() + "." + p2(k.getUTCMonth() + 1) + "." + p2(k.getUTCDate());
+  }
+
+  function renderNews() {
+    var wrap = $("newsItems");
+    if (!wrap) return;
+    var showHidden = $("newsShowHidden") && $("newsShowHidden").checked;
+    var list = newsRows.filter(function (r) { return showHidden || !r.hidden; });
+    var tally = $("newsCount");
+    if (tally) {
+      var h = newsRows.filter(function (r) { return r.hidden; }).length;
+      tally.textContent = "모두 " + newsRows.length + "건" + (h ? " (숨김 " + h + "건)" : "");
+    }
+    wrap.innerHTML = "";
+    if (!list.length) {
+      wrap.innerHTML = '<p class="hint" style="margin:0">아직 모인 기사가 없습니다. 매일 아침 자동으로 채워집니다.</p>';
+      return;
+    }
+    list.forEach(function (r) {
+      var item = document.createElement("div");
+      item.className = "item";
+      item.style.opacity = r.hidden ? ".5" : "";
+      item.innerHTML =
+        '<div class="grow">' +
+          '<div style="font-size:.76rem;opacity:.7;margin-bottom:4px">' +
+            attr(r.source || "") + (r.published_at ? " · " + newsDate(r.published_at) : "") +
+            (r.keyword ? " · " + attr(r.keyword) : "") +
+            (r.hidden ? " · 숨김" : "") +
+          "</div>" +
+          '<div style="font-weight:600;line-height:1.45">' + attr(r.title || "") + "</div>" +
+        "</div>" +
+        '<div style="display:flex;gap:8px;align-items:center;flex-shrink:0">' +
+          '<a class="btn ghost sm" href="' + attr(r.link || "#") + '" target="_blank" rel="noopener">기사 열기</a>' +
+          '<button class="btn ' + (r.hidden ? "ghost" : "danger") + ' sm" data-act="toggle">' +
+            (r.hidden ? "다시 보이기" : "숨기기") + "</button>" +
+        "</div>";
+      item.querySelector('[data-act=toggle]').addEventListener("click", function () {
+        var btn = this;
+        var next = !r.hidden;
+        btn.disabled = true;
+        BFWApi.newsSetHidden(r.id, next).then(function (ok) {
+          btn.disabled = false;
+          if (!ok) { alert("바꾸지 못했습니다. 다시 로그인한 뒤 시도해 주세요."); return; }
+          r.hidden = next;
+          renderNews();
+        });
+      });
+      wrap.appendChild(item);
+    });
+  }
+
+  function loadNews() {
+    var wrap = $("newsItems");
+    if (!wrap) return;
+    wrap.innerHTML = '<p class="hint" style="margin:0">불러오는 중입니다.</p>';
+    BFWApi.newsList().then(function (rows) {
+      newsRows = rows || [];
+      renderNews();
+    });
+  }
+
+  if ($("newsReload")) $("newsReload").addEventListener("click", loadNews);
+  if ($("newsShowHidden")) $("newsShowHidden").addEventListener("change", renderNews);
+
   /* ---------- ARCHIVE ---------- */
   function renderArchive() {
     var wrap = $("archiveItems");
@@ -550,6 +626,7 @@
       if (tab === "seats") initSeats();
       else if (tab === "reservations") renderResv();
       else if (tab === "pressvisit") renderPressApps();
+      else if (tab === "press") loadNews();
       else if (tab === "checkin") initCheckin();
     });
   });

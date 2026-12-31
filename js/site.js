@@ -288,7 +288,10 @@
     if (!grid) return;
     var p = cfg.press || {};
     var more = document.getElementById("pressMore");
-    if (more) more.href = "https://search.naver.com/search.naver?where=news&query=" + encodeURIComponent(p.query || "부산패션위크");
+    /* '기사 더 보기' 는 우리가 모아 둔 목록 페이지로 보낸다.
+       예전에는 네이버 검색으로 던졌는데, 이제 news.html 이 있다.
+       index.html 에 이미 주소가 박혀 있으므로 건드리지 않는다. */
+    if (more && !more.getAttribute("href")) more.href = "news.html";
 
     var manual = (p.items || []).slice();
     renderPress(manual); // show manual immediately
